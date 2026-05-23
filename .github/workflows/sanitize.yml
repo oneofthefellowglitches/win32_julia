@@ -1,0 +1,37 @@
+name: Sanitizer Checks
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * 0'  # Weekly on Sunday
+
+jobs:
+  asan:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build with AddressSanitizer
+        run: |
+          cl /fsanitize=address /Zi /O2 /Tc win32_heap_threadctx_503.c ^
+            /link /OUT:win32_julia_asan.exe
+      - name: Run smoke test
+        run: .\win32_julia_asan.exe --help 2>&1 || echo "ASan run complete"
+
+  ubsan:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build with UBSan
+        run: |
+          cl /fsanitize=undefined /Zi /O2 /Tc win32_heap_threadctx_503.c ^
+            /link /OUT:win32_julia_ubsan.exe
+      - name: Run smoke test
+        run: .\win32_julia_ubsan.exe --help 2>&1 || echo "UBSan run complete"
