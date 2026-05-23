@@ -1,4 +1,4 @@
-name: Build Julia Set Animation ICX
+name: Build Julia Set Animation
 
 on:
   push:
@@ -57,22 +57,33 @@ jobs:
           "OPENCL_LIB=$openclRoot\lib"         | Out-File -Append $env:GITHUB_ENV
           Write-Host "OpenCL installed: $openclRoot"
 
-      # ----- Intel compiler installation (safe, single-quoted) -----
-      - name: Install Intel oneAPI DPC++/C++ Compiler
+      # --- Intel compiler: three simple, unbreakable steps ---
+      - name: Download Intel oneAPI installer
         if: matrix.compiler == 'icx'
-        shell: pwsh
+        shell: powershell
         run: |
-          Write-Host 'Downloading Intel oneAPI DPC++/C++ Compiler installer...'
-          $installerUrl = 'https://registrationcenter-download.intel.com/akdlm/irc\_nas/19526/w\_dpcpp-cpp-compiler\_p\_2024.2.1.15\_offline.exe'
-          $installerPath = Join-Path $env:RUNNER_TEMP 'intel_oneapi_dpcpp.exe'
-          Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath Write-Host 'Installing Intel oneAPI DPC++/C++ Compiler (silent)...'
-          Start-Process -FilePath $installerPath -ArgumentList '--silent','--eula=accept','--components=intel.oneapi.win.dpcpp-compiler' -Wait -NoNewWindow $installedPath = Join-Path 'C:\Program Files (x86)\Intel\oneAPI\compiler' 'latest'
-          $exe = Join-Path $installedPath 'bin\icx-cl.exe'
+          $url = 'https://registrationcenter-download.intel.com/akdlm/irc_nas/19526/w_dpcpp-cpp-compiler_p_2024.2.1.15_offline.exe'
+          $out = Join-Path $env:RUNNER_TEMP 'intel_oneapi_dpcpp.exe'
+          Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing
+
+      - name: Install Intel oneAPI DPC++ Compiler
+        if: matrix.compiler == 'icx'
+        shell: powershell
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'intel_oneapi_dpcpp.exe'
+          Start-Process -FilePath $installer -ArgumentList '--silent --eula=accept --components=intel.oneapi.win.dpcpp-compiler' -Wait -NoNewWindow
+
+      - name: Verify Intel compiler installation
+        if: matrix.compiler == 'icx'
+        shell: powershell
+        run: |
+          $exe = 'C:\Program Files (x86)\Intel\oneAPI\compiler\latest\bin\icx-cl.exe'
           if (-not (Test-Path $exe)) {
-          Write-Error 'Intel compiler installation failed - icx-cl.exe not found'
-          exit 1
+              Write-Error 'Intel compiler installation failed'
+              exit 1
           }
-          Write-Host 'Intel compiler installed successfully.'
+          Write-Host 'Intel compiler ready.'
+      # --------------------------------------------------------
 
       - name: Build with ${{ matrix.compiler }}
         shell: cmd
